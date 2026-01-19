@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>UroCheck | Urine Analysis Portal</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Including marked.js for Markdown parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        :root {
+            --primary: #f59e0b; /* Amber/Urine theme */
+            --primary-glow: rgba(245, 158, 11, 0.5);
+            --accent-emerald: #10b981;
+            --accent-blue: #3b82f6;
+            --bg-dark: #020617;
+            --card-glass: rgba(255, 255, 255, 0.98);
+            --text-dark: #0f172a;
+            --text-muted: #64748b;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            margin: 0;
+            font-family: 'Inter', -apple-system, system-ui, sans-serif;
+            background: radial-gradient(circle at top right, #451a03, #020617);
+            background-attachment: fixed;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+            color: var(--text-dark);
+        }
+
+        .app-shell {
+            background: var(--card-glass);
+            width: 100%;
+            max-width: 420px;
+            height: 780px;
+            border-radius: 40px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 40px 100px -20px rgba(0,0,0,0.7);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .page {
+            position: absolute;
+            inset: 0;
+            padding: 30px 25px 90px 25px;
+            display: flex;
+            flex-direction: column;
+            background: white;
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease;
+            overflow-y: auto;
+        }
+
+        .page.hidden {
+            transform: translateY(30px);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        h1 { font-size: 28px; font-weight: 800; margin: 0; letter-spacing: -1px; }
+        h2 { font-size: 20px; font-weight: 700; margin: 0 0 15px 0; }
+        h3 { font-size: 16px; font-weight: 700; margin: 20px 0 10px 0; }
+        p { font-size: 14px; color: var(--text-muted); line-height: 1.5; }
+
+        .banner {
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+            border-radius: 24px;
+            padding: 20px;
+            color: white;
+            margin: 20px 0;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .stat-card {
+            padding: 20px;
+            border-radius: 24px;
+            background: #fffbeb;
+            border: 1px solid #fef3c7;
+            transition: 0.3s;
+            cursor: pointer;
+            margin-bottom: 15px;
+        }
+
+        .stat-card:hover { transform: translateY(-5px); border-color: var(--primary); }
+
+        .nav-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 80px;
+            background: rgba(255,255,255,0.9);
+            backdrop-filter: blur(10px);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            border-top: 1px solid #f1f5f9;
+            padding-bottom: 10px;
+            z-index: 100;
+        }
+
+        .nav-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: #94a3b8;
+            cursor: pointer;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .nav-btn.active { color: var(--primary); }
+
+        input {
+            width: 100%;
+            padding: 16px;
+            border-radius: 16px;
+            border: 2px solid #f1f5f9;
+            font-size: 16px;
+            background: #f8fafc;
+            outline: none;
+            margin-bottom: 15px;
+        }
+
+        button {
+            width: 100%;
+            padding: 18px;
+            border-radius: 18px;
+            border: none;
+            background: var(--primary);
+            color: white;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .chat-bubble {
+            background: #f1f5f9;
+            padding: 12px 16px;
+            border-radius: 18px;
+            margin-bottom: 10px;
+            max-width: 85%;
+            font-size: 14px;
+            word-wrap: break-word;
+            line-height: 1.4;
+        }
+        .chat-bubble.user {
+            background: var(--primary);
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+        .chat-bubble.ai {
+            background: #f1f5f9;
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+        
+        /* Markdown Styling inside AI Bubbles */
+        .chat-bubble.ai h1, .chat-bubble.ai h2, .chat-bubble.ai h3 { margin: 5px 0; font-size: 15px; }
+        .chat-bubble.ai p { color: inherit; margin: 4px 0; }
+        .chat-bubble.ai ul { padding-left: 20px; margin: 5px 0; }
+        .chat-bubble.ai code { background: rgba(0,0,0,0.05); padding: 2px 4px; border-radius: 4px; font-family: monospace; }
+
+        .pulse-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--accent-emerald);
+            padding: 6px 12px;
+            border-radius: 100px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .pulse-dot { width: 8px; height: 8px; background: var(--accent-emerald); border-radius: 50%; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); opacity: 1; } 70% { transform: scale(2.5); opacity: 0; } 100% { transform: scale(1); opacity: 0; } }
+
+        .pass-info {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 20px;
+            width: 100%;
+            margin-top: 20px;
+        }
+        .pass-label { color: #94a3b8; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
+        .pass-value { color: white; font-size: 15px; font-weight: 600; margin-bottom: 12px; display: block; }
+
+        .qr-wrapper {
+            background: white; 
+            padding: 25px; 
+            border-radius: 30px; 
+            margin-bottom: 10px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .hidden { display: none !important; }
+        #aiLoading { display: none; font-size: 12px; color: var(--text-muted); margin: 5px 0 10px 10px; font-style: italic; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        
+        <!-- LOGIN PAGE -->
+        <div class="page" id="loginPage">
+            <div style="flex: 1; display: flex; flex-direction: column; justify-content: center;">
+                <div style="font-size: 60px; margin-bottom: 20px;">🧪</div>
+                <h1>UroCheck Portal</h1>
+                <p>Specialized Urine Analysis Tracking & AI Consultation.</p>
+                <input type="email" id="email" placeholder="Patient Email">
+                <button onclick="handleLogin()">Access Laboratory</button>
+            </div>
+        </div>
+
+        <!-- DASHBOARD -->
+        <div class="page hidden" id="homePage">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h1>Urine Lab</h1>
+                <div style="width: 44px; height: 44px; background: #fffbeb; border-radius: 15px; display: grid; place-items: center; font-size: 20px;">🔔</div>
+            </div>
+
+            <div class="banner">
+                <div style="font-size: 32px;">🔬</div>
+                <div>
+                    <div style="font-weight: 800; font-size: 16px;">New Result Detected</div>
+                    <div style="font-size: 13px; opacity: 0.9;">Urine Culture & Microscopic ready.</div>
+                </div>
+            </div>
+
+            <h2>Available Reports</h2>
+            <div class="stat-card" onclick="openReport()">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <div style="font-weight: 700; font-size: 16px;">Urine Analysis #9920</div>
+                        <div style="font-size: 12px; color: var(--text-muted);">Completed: Today, 10:45 AM</div>
+                    </div>
+                    <div style="color: var(--accent-emerald); font-weight: 800;">VIEW</div>
+                </div>
+            </div>
+
+            <h2 style="margin-top: 20px;">Next Clinic Appointment</h2>
+            <div class="stat-card" onclick="switchPage('bookingPage')" style="background: white;">
+                <div style="font-size: 24px;">🏢</div>
+                <span style="font-size: 12px; font-weight: 600; color: var(--text-muted);">Sampling Center</span>
+                <span style="display: block; font-weight: 700; color: var(--primary);">Schedule New Test</span>
+            </div>
+        </div>
+
+        <!-- BOOKING PAGE -->
+        <div class="page hidden" id="bookingPage">
+            <h1>Schedule Appointment </h1>
+            <p>Select a time for your next urine checkup.</p>
+            
+            <h3>Sample Type</h3>
+            <div style="display: flex; gap: 8px; margin: 10px 0;">
+                <div class="chip" style="background: var(--primary); color: white; padding: 8px 16px; border-radius: 12px; font-size: 13px;">Routine</div>
+                <div class="chip" style="background: #f1f5f9; padding: 8px 16px; border-radius: 12px; font-size: 13px;">24hr Collection</div>
+            </div>
+
+            <h3>Available Slots</h3>
+            <div id="slotContainer"></div>
+
+            <div style="flex: 1;"></div>
+            <button onclick="fixAppointment()">Fix Appointment</button>
+        </div>
+
+        <!-- CLINIC PASS PAGE -->
+        <div class="page hidden" id="qrPage" style="background: var(--bg-dark); color: white;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h1 style="color: white;">Clinic Pass</h1>
+                <div onclick="switchPage('homePage')" style="cursor: pointer; font-size: 24px;">✕</div>
+            </div>
+            
+            <div class="pulse-status" style="margin-top: 15px;">
+                <div class="pulse-dot"></div>
+                VERIFIED FOR SAMPLING
+            </div>
+
+            <div style="flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center;">
+                <div class="qr-wrapper">
+                    <img id="passQR" src="qr.png" 
+                         style="width: 200px; height: 200px;" 
+                         alt="Clinic Pass QR"
+                         onerror="this.src='https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=URO-9211-VERIFIED'">
+                    <div style="color: #0f172a; font-weight: 800; margin-top: 15px; font-size: 16px; letter-spacing: 1px;">ID: URO-9211-X</div>
+                </div>
+                
+                <p style="color: #94a3b8; font-size: 13px; text-align: center; font-style: italic; max-width: 80%;">Scan at the pathology wing gate for entry.</p>
+                
+                <div class="pass-info">
+                    <div>
+                        <span class="pass-label">Appointment Time</span>
+                        <span class="pass-value" id="passTime">Not Scheduled</span>
+                    </div>
+                    <div>
+                        <span class="pass-label">Department</span>
+                        <span class="pass-value">Urinalysis / Wing A</span>
+                    </div>
+                    <div style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px;">
+                        <span class="pass-label">Patient Status</span>
+                        <p style="color: #cbd5e1; font-size: 12px; margin: 4px 0;">Fasting status verified for collection.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AI SUPPORT -->
+        <div class="page hidden" id="aiPage">
+            <h1>Uro-AI Assistant</h1>
+            <p>Expert analysis for your urine lab results.</p>
+            
+            <div id="chatContainer" style="flex: 1; display: flex; flex-direction: column; margin-top: 10px; overflow-y: auto; padding-bottom: 20px;">
+                <div class="chat-bubble ai">Hello. I am the UroCheck AI. I've reviewed your latest urine analysis. Would you like me to explain the **pH levels** or the **protein results**?</div>
+            </div>
+
+            <div id="aiLoading">Analyzing markers...</div>
+
+            <div style="display: flex; gap: 10px; align-items: center; background: #f8fafc; padding: 10px; border-radius: 20px;">
+                <input type="text" id="aiInput" placeholder="Ask about your results..." style="margin-bottom: 0; border: none; background: transparent;">
+                <button style="width: 50px; height: 50px; padding: 0; border-radius: 15px;" id="sendBtn" onclick="sendAiMessage()">➜</button>
+            </div>
+        </div>
+
+        <!-- PROFILE -->
+        <div class="page hidden" id="profilePage">
+            <div style="text-align: center; margin-bottom: 30px;">
+                <div style="width: 80px; height: 80px; background: #fffbeb; border-radius: 30px; margin: 0 auto 15px; display: grid; place-items: center; font-size: 30px;">👤</div>
+                <h1 id="userDisplay">Patient</h1>
+                <p id="emailDisplay">user@urocheck.com</p>
+            </div>
+
+            <div style="background: #f8fafc; border-radius: 24px; padding: 10px;">
+                <div style="padding: 15px; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between;">
+                    <span style="font-weight: 600;">Last Test</span><span>Routine UA</span>
+                </div>
+                <div style="padding: 15px; display: flex; justify-content: space-between;">
+                    <span style="font-weight: 600;">Status</span><span style="color: var(--accent-emerald); font-weight: 800;">Clearance Granted</span>
+                </div>
+            </div>
+            <button style="margin-top: 30px; background: #fee2e2; color: #ef4444;" onclick="location.reload()">Logout</button>
+        </div>
+
+        <!-- NAV -->
+        <div class="nav-bar hidden" id="mainNav">
+            <div class="nav-btn active" id="nav-home" onclick="switchPage('homePage')"><i>🏠</i><span>Reports</span></div>
+            <div class="nav-btn" id="nav-ai" onclick="switchPage('aiPage')"><i>🤖</i><span>Consult</span></div>
+            <div class="nav-btn" id="nav-profile" onclick="switchPage('profilePage')"><i>👤</i><span>Profile</span></div>
+        </div>
+    </div>
+
+    <script>
+        const apiKey = ""; // Runtime provides API key
+        const REPORT_URL = "https://docs.google.com/document/d/1LQbisNb3l4fZTbHGo00shLwOGHrDUcUEjs4Y1Tg7bDM/edit?usp=sharing";
+        let selectedTime = "";
+
+        // Updated system prompt to encourage structured markdown layout
+        const systemPrompt = `You are the UroCheck AI, a specialist in Urine Analysis and Nephrology.
+        USER DATA: Patient has a completed urine analysis report #9920 ready. 
+        ROLE: Explain urine markers (pH, Specific Gravity, Protein, Glucose, Ketones, Leukocytes, Nitrites, Bilirubin). 
+        Always use Markdown formatting for your responses:
+        - Use **bold** for clinical terms.
+        - Use bullet points for lists of symptoms or markers.
+        - Use ### for section headings if the explanation is long.
+        - Always remind users to stay hydrated. 
+        If they report symptoms like burning sensation or severe back pain, advise seeing a doctor immediately.`;
+
+        function switchPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+            document.getElementById(pageId).classList.remove('hidden');
+            
+            const nav = document.getElementById('mainNav');
+            if (pageId === 'loginPage' || pageId === 'qrPage') {
+                nav.classList.add('hidden');
+            } else {
+                nav.classList.remove('hidden');
+            }
+            
+            if(pageId === 'bookingPage') generateRandomSlots();
+
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            const navMap = { 'homePage': 'nav-home', 'aiPage': 'nav-ai', 'profilePage': 'nav-profile' };
+            if(navMap[pageId]) document.getElementById(navMap[pageId]).classList.add('active');
+        }
+
+        function handleLogin() {
+            const email = document.getElementById('email').value;
+            if(!email) return;
+            document.getElementById('userDisplay').innerText = email.split('@')[0].toUpperCase();
+            document.getElementById('emailDisplay').innerText = email;
+            switchPage('homePage');
+        }
+
+        function generateRandomSlots() {
+            const container = document.getElementById('slotContainer');
+            container.innerHTML = "";
+            const times = ["08:30 AM", "10:00 AM", "11:30 AM", "02:00 PM", "04:30 PM"];
+            const shuffled = times.sort(() => 0.5 - Math.random()).slice(0, 3);
+            
+            shuffled.forEach(time => {
+                const div = document.createElement('div');
+                div.style = "background: #f8fafc; padding: 15px; border-radius: 15px; margin-bottom: 10px; cursor: pointer; border: 2px solid transparent;";
+                div.innerHTML = `<div style="font-weight:700">${time}</div><div style="font-size:12px; color:#64748b">Pathology Wing A</div>`;
+                div.onclick = () => {
+                    document.querySelectorAll('#slotContainer div').forEach(d => d.style.borderColor = 'transparent');
+                    div.style.borderColor = '#f59e0b';
+                    selectedTime = time;
+                };
+                container.appendChild(div);
+            });
+        }
+
+        function fixAppointment() {
+            if(!selectedTime) { alert("Please select a sampling slot."); return; }
+            document.getElementById('passTime').innerText = `Scheduled: Today, ${selectedTime}`;
+            switchPage('qrPage');
+        }
+
+        async function sendAiMessage() {
+            const input = document.getElementById('aiInput');
+            const container = document.getElementById('chatContainer');
+            const loader = document.getElementById('aiLoading');
+            const userQuery = input.value.trim();
+            if(!userQuery) return;
+
+            const userBubble = document.createElement('div');
+            userBubble.className = 'chat-bubble user';
+            userBubble.innerText = userQuery;
+            container.appendChild(userBubble);
+            input.value = '';
+            loader.style.display = 'block';
+            container.scrollTop = container.scrollHeight;
+
+            // Exponential backoff retry logic
+            const fetchWithRetry = async (url, options, retries = 5, backoff = 1000) => {
+                try {
+                    const res = await fetch(url, options);
+                    if (!res.ok) throw new Error();
+                    return res;
+                } catch (err) {
+                    if (retries > 0) {
+                        await new Promise(r => setTimeout(r, backoff));
+                        return fetchWithRetry(url, options, retries - 1, backoff * 2);
+                    }
+                    throw err;
+                }
+            };
+
+            try {
+                const response = await fetchWithRetry(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: userQuery }] }],
+                        systemInstruction: { parts: [{ text: systemPrompt }] }
+                    })
+                });
+                const data = await response.json();
+                const responseText = data.candidates?.[0]?.content?.parts?.[0]?.text || "I'm having trouble connecting to the laboratory database. Please try again later.";
+                
+                loader.style.display = 'none';
+                const aiBubble = document.createElement('div');
+                aiBubble.className = 'chat-bubble ai';
+                
+                // Using marked to parse markdown for the AI response
+                aiBubble.innerHTML = marked.parse(responseText);
+                
+                container.appendChild(aiBubble);
+                container.scrollTop = container.scrollHeight;
+            } catch (err) {
+                loader.style.display = 'none';
+                const errorBubble = document.createElement('div');
+                errorBubble.className = 'chat-bubble ai';
+                errorBubble.innerText = "Connection error. Please check your network and try again.";
+                container.appendChild(errorBubble);
+            }
+        }
+
+        function openReport() { window.open(REPORT_URL, "_blank"); }
+    </script>
+</body>
+</html>
